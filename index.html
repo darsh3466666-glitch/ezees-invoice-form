@@ -327,6 +327,8 @@ function saveDraft() {
   else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g }).slice(0, 4096));
 }
 function restore(done) {
+  const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
+  if (m) { try { return done(JSON.parse(new TextDecoder().decode(b64d(m[1])))); } catch (e) {} }
   if (!cloud()) return done(null);
   tg.CloudStorage.getItem("draft", (err, v) => { try { done(!err && v ? JSON.parse(v) : null); } catch (e) { done(null); } });
 }
