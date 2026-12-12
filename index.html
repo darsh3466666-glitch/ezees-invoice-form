@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>فاتورة جديدة</title>
+<script>
+// المفتاح بييجي بعد # في الرابط بس (المتصفح مش بيبعته للسيرفر). بنقراه قبل أي سكريبت تاني.
+window.EZ_KEY = (location.hash.match(/[#&?]k=([A-Za-z0-9_-]{43})/) || location.search.match(/[?&]k=([A-Za-z0-9_-]{43})/) || [])[1] || null;
+</script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="data.js"></script>
+<style>
+:root {
+  --bg: var(--tg-theme-bg-color, #ffffff);
+  --surface: var(--tg-theme-secondary-bg-color, #f2f2f5);
+  --text: var(--tg-theme-text-color, #16161a);
+  --muted: var(--tg-theme-hint-color, #6e6e78);
+  --line: var(--tg-theme-section-separator-color, #dcdce2);
+  --accent: var(--tg-theme-button-color, #2a7ae2);
+  --on-accent: var(--tg-theme-button-text-color, #ffffff);
+  --danger: var(--tg-theme-destructive-text-color, #d92d20);
+  --warn: #b45309;
+  --ok: #15803d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tg]) { --bg: #17171a; --surface: #222227; --text: #ececf1; --muted: #9a9aa5; --line: #34343b; --warn: #f59e0b; --ok: #4ade80; }
+}
+html[data-scheme="dark"] { --warn: #f59e0b; --ok: #4ade80; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: 16px/1.6 "Segoe UI", "Noto Sans Arabic", Tahoma, system-ui, sans-serif;
+  letter-spacing: 0;
+  -webkit-text-size-adjust: 100%;
+}
+main { padding: 12px 12px 96px; max-width: 640px; margin-inline: auto; display: grid; gap: 12px; }
+label, .cell { display: grid; gap: 4px; min-width: 0; }
+label > span, .cell > span { font-size: 13px; color: var(--muted); }
+input, output {
+  width: 100%; min-height: 48px; padding-inline: 12px; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; outline: none;
+  font-variant-numeric: tabular-nums;
+}
+output { display: flex; align-items: center; background: transparent; border-style: dashed; color: var(--muted); }
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+input.invalid { border-color: var(--danger); }
+input[inputmode="decimal"] { direction: ltr; text-align: end; }
+.ac { position: relative; }
+.dd {
+  position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 10; margin: 0; padding: 4px; list-style: none;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .18);
+  max-height: 320px; overflow-y: auto;
+}
+.dd[hidden] { display: none; }
+.dd li { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+.dd li.on { background: var(--surface); }
+.dd li bdi { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dd li.none { color: var(--muted); cursor: default; }
+.row { background: var(--surface); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.nums { display: grid; grid-template-columns: 1fr 1fr 1fr 48px; gap: 8px; align-items: end; }
+.row.svc .nums { grid-template-columns: 2fr 1fr 48px; }
+.row.svc .q, .row.svc .pc { display: none; }
+.row.svc .nums .t { grid-column: span 2; }
+.del {
+  width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+  color: var(--muted); font: inherit; font-size: 18px; cursor: pointer;
+}
+.warn { font-size: 13px; color: var(--warn); }
+.warn:empty, #gstat:empty { display: none; }
+#add {
+  min-height: 48px; border: 1px dashed var(--accent); border-radius: 10px; background: transparent;
+  color: var(--accent); font: inherit; cursor: pointer;
+}
+.sum { display: flex; justify-content: space-between; align-items: baseline; padding-inline: 4px; }
+.sum b { font-size: 20px; font-variant-numeric: tabular-nums; }
+#gstat { font-size: 14px; }
+#gstat.ok { color: var(--ok); }
+#gstat.bad { color: var(--danger); }
+#err { color: var(--danger); padding: 16px; text-align: center; }
+#fallback { position: fixed; inset-inline: 12px; bottom: 12px; min-height: 48px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; }
+#fallback:disabled { opacity: .45; }
+</style>
+</head>
+<body>
+<div id="err" hidden></div>
+<main id="form" hidden>
+  <label><span>العميل</span>
+    <div class="ac"><input id="cust" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><ul class="dd" hidden></ul></div>
+  </label>
+  <section id="rows" style="display:grid;gap:12px"></section>
+  <button id="add" type="button">+ صنف</button>
+  <div class="sum"><span>المجموع</span><b id="sum">0</b></div>
+  <label><span>إجمالي الفاتورة المكتوب</span><input id="grand" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
+  <div id="gstat"></div>
+</main>
+<template id="rowT">
+  <div class="row">
+    <label class="cell"><span>الصنف</span>
+      <div class="ac"><input class="item" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><ul class="dd" hidden></ul></div>
+    </label>
+    <div class="nums">
+      <label class="q"><span>الكمية</span><input class="qty" inputmode="decimal" autocomplete="off" enterkeyhint="next"></label>
+      <label class="t"><span>الإجمالي</span><input class="tot" inputmode="decimal" autocomplete="off" enterkeyhint="next"></label>
+      <div class="cell pc"><span>سعر الوحدة</span><output class="price">—</output></div>
+      <button class="del" type="button" aria-label="حذف">✕</button>
+    </div>
+    <div class="warn"></div>
+  </div>
+</template>
+<script>
+"use strict";
+const tg = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.platform !== "unknown" ? window.Telegram.WebApp : null;
+const $ = (s, r = document) => r.querySelector(s);
+let D = null, PREC = 4, CUST = null, sent = false;
+const rows = [];
+
+// ---------- النص ----------
+const latin = s => String(s).replace(/[\u0660-\u0669\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - (d.charCodeAt(0) >= 0x6F0 ? 0x6F0 : 0x660)));
+function norm(s) {
+  return latin(s).replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\u00a0/g, " ").replace(/٫/g, ".").replace(/٬/g, ",").replace(/\s+/g, " ").trim();
+}
+function key(s) {
+  s = norm(s).replace(/ذ/g, "ز").replace(/ث/g, "ت").replace(/ظ/g, "ض").replace(/%/g, " ")
+    .replace(/(?<=[^\d\s.*])(?=\d)|(?<=\d)(?=[^\d\s.*])/g, " ").replace(/[^\p{L}\p{N}\s.*]/gu, " ");
+  return s.split(/\s+/).filter(Boolean).map(w => w.startsWith("ال") && w.length > 4 ? w.slice(2) : w).join(" ");
+}
+function rank(q, e) {
+  const t = norm(q), k = key(q);
+  if (!k) return 0;
+  if (t === e.code) return 100;
+  if (/^\d+$/.test(t)) return e.code.startsWith(t) ? 90 : 0;
+  if (e.k === k) return 95;
+  if ((" " + e.k + " ").includes(" " + k)) return 80;
+  const ws = k.split(" ");
+  if (ws.every(w => e.k.includes(w))) return 60;
+  return 0;
+}
+function search(q, list, limit = 8) {
+  if (!norm(q)) return list.slice(0, limit);
+  return list.map(e => [rank(q, e), e]).filter(x => x[0] > 0)
+    .sort((a, b) => b[0] - a[0] || b[1].w - a[1].w).slice(0, limit).map(x => x[1]);
+}
+
+// ---------- أرقام بالظبط (BigInt) ----------
+function dec(s) {
+  s = norm(s);
+  if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");
+  s = s.replace(/,/g, "");
+  if (!/^\d{1,12}(\.\d{1,4})?$/.test(s)) return null;
+  const [a, b = ""] = s.split(".");
+  return { n: BigInt(a + b), s: b.length, str: s };
+}
+const P10 = x => 10n ** BigInt(x);
+function fmtDec(n, s) {
+  const neg = n < 0n; if (neg) n = -n;
+  const str = n.toString().padStart(s + 1, "0");
+  let i = str.slice(0, str.length - s), f = s ? str.slice(-s).replace(/0+$/, "") : "";
+  i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return (neg ? "-" : "") + i + (f ? "." + f : "");
+}
+// نفس bot.unit_price: أقل أرقام عشرية (لحد PREC) تخلّي السعر × الكمية = الإجمالي، تقريب نص لفوق
+function unitPrice(q, t) {
+  let pn = 0n, d;
+  for (d = 0; d <= PREC; d++) {
+    const num = t.n * P10(q.s + d), den = q.n * P10(t.s);
+    pn = (2n * num + den) / (2n * den);
+    if (pn * q.n * P10(t.s) === t.n * P10(d + q.s)) return { p: [pn, d], exact: true };
+  }
+  d = PREC;
+  const sa = d + q.s, M = Math.max(sa, t.s, 2);
+  const a = pn * q.n * P10(M - sa), b = t.n * P10(M - t.s);
+  return { p: [pn, d], exact: false, ezees: [a, M], diff: [a - b, M - 2] };
+}
+function add(x, y) { const s = Math.max(x[1], y[1]); return [x[0] * P10(s - x[1]) + y[0] * P10(s - y[1]), s]; }
+
+// ---------- قائمة الاختيار ----------
+function autocomplete(input, list, onPick) {
+  const ul = input.nextElementSibling;
+  let res = [], on = 0, picked = null;
+  const render = () => {
+    ul.innerHTML = "";
+    if (!res.length) {
+      const li = document.createElement("li"); li.className = "none"; li.textContent = "لا نتائج"; ul.append(li);
+    }
+    res.forEach((e, i) => {
+      const li = document.createElement("li");
+      if (i === on) li.className = "on";
+      const n = document.createElement("span"); n.textContent = e.name;
+      const c = document.createElement("bdi"); c.textContent = e.code;
+      li.append(n, c);
+      li.addEventListener("pointerdown", ev => { ev.preventDefault(); pick(e); });
+      ul.append(li);
+    });
+    ul.hidden = false;
+  };
+  const close = () => { ul.hidden = true; };
+  function pick(e, silent) {
+    picked = e; input.value = e ? e.name : ""; input.classList.remove("invalid"); close();
+    onPick(e); if (!silent) recalc();
+  }
+  input.addEventListener("input", () => {
+    if (picked) { picked = null; onPick(null); }
+    res = search(input.value, list); on = 0; render(); recalc();
+  });
+  input.addEventListener("focus", () => { if (!picked) { res = search(input.value, list); on = 0; render(); } });
+  input.addEventListener("keydown", ev => {
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      if (ul.hidden || !res.length) return;
+      ev.preventDefault(); on = (on + (ev.key === "ArrowDown" ? 1 : res.length - 1)) % res.length; render();
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (!picked && !ul.hidden && res.length) pick(res[on]);
+      if (picked) next(input);
+    } else if (ev.key === "Escape") close();
+  });
+  input.addEventListener("blur", () => {
+    close();
+    if (picked || !input.value.trim()) { input.classList.remove("invalid"); return; }
+    const t = norm(input.value), exact = list.find(e => e.code === t || norm(e.name) === t);
+    if (exact) pick(exact); else input.classList.add("invalid");
+  });
+  return { set: e => pick(e, true), get: () => picked };
+}
+
+// ---------- الأسطر ----------
+function addRow(init) {
+  const el = $("#rowT").content.firstElementChild.cloneNode(true);
+  const r = { el, item: null, qty: $(".qty", el), tot: $(".tot", el), price: $(".price", el), warn: $(".warn", el) };
+  r.ac = autocomplete($(".item", el), D.items, e => {
+    r.item = e;
+    el.classList.toggle("svc", !!(e && e.svc));
+    $(".t span", el).textContent = e && e.svc ? "المبلغ" : "الإجمالي";
+  });
+  for (const f of [r.qty, r.tot]) {
+    f.addEventListener("input", () => { const v = latin(f.value); if (v !== f.value) f.value = v; recalc(); });
+    f.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); next(f); } });
+    f.addEventListener("blur", () => f.classList.toggle("invalid", !!f.value.trim() && !(dec(f.value) && dec(f.value).n > 0n)));
+  }
+  $(".del", el).addEventListener("click", () => {
+    if (rows.length === 1) { r.ac.set(null); r.qty.value = r.tot.value = ""; }
+    else { rows.splice(rows.indexOf(r), 1); el.remove(); }
+    recalc();
+  });
+  if (init) { r.ac.set(D.byCode[init[0]] || null); r.qty.value = init[1] || ""; r.tot.value = init[2] || ""; }
+  rows.push(r); $("#rows").append(el);
+  return r;
+}
+function rowState(r) {
+  const svc = r.item && r.item.svc;
+  const q = svc ? dec("1") : dec(r.qty.value), t = dec(r.tot.value);
+  const typed = $(".item", r.el).value.trim() || r.tot.value.trim() || (!svc && r.qty.value.trim());
+  if (!typed) return { empty: true };
+  const ok = r.item && q && q.n > 0n && t && t.n > 0n;
+  return ok ? { ok: true, q, t, svc } : { partial: true };
+}
+function fields() {
+  return [...document.querySelectorAll("#cust, .row input, #grand")].filter(f => f.offsetParent !== null);
+}
+function next(el) {
+  const fs = fields(), i = fs.indexOf(el);
+  const last = rows[rows.length - 1];
+  if (last && (el === last.tot) && rowState(last).ok) { const r = addRow(); recalc(); $(".item", r.el).focus(); return; }
+  if (i >= 0 && i < fs.length - 1) fs[i + 1].focus(); else el.blur();
+}
+
+// ---------- الحساب والزر ----------
+let saveTimer = null;
+function recalc() {
+  let sum = [0n, 0], complete = 0, partial = 0;
+  for (const r of rows) {
+    const st = rowState(r);
+    r.warn.textContent = ""; r.price.textContent = "—";
+    if (st.partial) partial++;
+    if (!st.ok) continue;
+    complete++; sum = add(sum, [st.t.n, st.t.s]);
+    const u = unitPrice(st.q, st.t);
+    r.price.textContent = fmtDec(u.p[0], u.p[1]);
+    if (!u.exact) r.warn.textContent = `⚠ السعر غير منتهٍ: ${fmtDec(u.p[0], u.p[1])}، الإجمالي في Ezees سيصبح ${fmtDec(u.ezees[0], u.ezees[1])} (فرق ${fmtDec(u.diff[0] < 0n ? -u.diff[0] : u.diff[0], u.diff[1])} قرش)`;
+  }
+  $("#sum").textContent = fmtDec(sum[0], sum[1]);
+  const gv = $("#grand").value.trim(), g = gv ? dec(gv) : null, gs = $("#gstat");
+  gs.className = ""; gs.textContent = "";
+  if (gv && !g) { gs.className = "bad"; gs.textContent = "رقم غير صالح"; }
+  else if (g && complete) {
+    const diff = add([g.n, g.s], [-sum[0], sum[1]]);
+    if (diff[0] === 0n) { gs.className = "ok"; gs.textContent = "✔ يطابق المجموع"; }
+    else { gs.className = "bad"; gs.textContent = `⚠ الفرق ${fmtDec(diff[0] < 0n ? -diff[0] : diff[0], diff[1])}`; }
+  }
+  const valid = !!CUST && complete > 0 && partial === 0 && !(gv && !g);
+  setButton(valid);
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 400);
+  return valid;
+}
+function payload() {
+  const l = [];
+  for (const r of rows) { const st = rowState(r); if (st.ok) l.push([r.item.code, st.q.str, st.t.str]); }
+  const g = dec($("#grand").value);
+  return JSON.stringify({ v: 1, c: CUST.code, l, g: g ? g.str : null });
+}
+function setButton(on) {
+  if (tg) {
+    const b = tg.MainButton;
+    b.setText("إرسال الفاتورة");
+    if (on) { b.enable(); b.color = tg.themeParams.button_color || b.color; } else b.disable();
+    b.show();
+  } else $("#fallback").disabled = !on;
+}
+function submit() {
+  if (sent || !recalc()) return;
+  const data = payload();
+  if (new TextEncoder().encode(data).length > 4096) { showErr("الفاتورة أكبر من المسموح. قسّمها على فاتورتين.", true); return; }
+  sent = true;
+  const go = () => tg ? tg.sendData(data) : console.log(data);
+  cloud() ? tg.CloudStorage.removeItem("draft", go) : go();
+}
+
+// ---------- المسودة (Telegram CloudStorage) ----------
+const cloud = () => !!(tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9"));
+function saveDraft() {
+  if (!cloud() || sent) return;
+  const r = rows.map(r => [r.item ? r.item.code : "", r.qty.value.trim(), r.tot.value.trim()]).filter(x => x.join(""));
+  const g = $("#grand").value.trim();
+  if (!CUST && !r.length && !g) tg.CloudStorage.removeItem("draft");
+  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g }).slice(0, 4096));
+}
+function restore(done) {
+  if (!cloud()) return done(null);
+  tg.CloudStorage.getItem("draft", (err, v) => { try { done(!err && v ? JSON.parse(v) : null); } catch (e) { done(null); } });
+}
+
+// ---------- التشغيل ----------
+function showErr(t, keepForm) { const e = $("#err"); e.textContent = t; e.hidden = false; if (!keepForm) $("#form").hidden = true; }
+const b64d = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); s += "=".repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+async function decrypt() {
+  const k = await crypto.subtle.importKey("raw", b64d(window.EZ_KEY), "AES-GCM", false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(window.EZ_DATA.n) }, k, b64d(window.EZ_DATA.c));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function start() {
+  if (tg) {
+    tg.ready(); tg.expand();
+    document.documentElement.dataset.tg = "1";
+    document.documentElement.dataset.scheme = tg.colorScheme;
+    tg.MainButton.onClick(submit);
+  } else {
+    const b = document.createElement("button"); b.id = "fallback"; b.type = "button"; b.textContent = "إرسال الفاتورة";
+    b.addEventListener("click", submit); document.body.append(b);
+  }
+  if (!window.EZ_KEY || !window.EZ_DATA) return showErr("تعذر فتح البيانات. افتح النموذج من زر «📝 فاتورة جديدة» في البوت.");
+  let raw;
+  try { raw = await decrypt(); } catch (e) { return showErr("تعذر فتح البيانات. حدّث رابط النموذج من البوت."); }
+  PREC = raw.prec || 4;
+  const mk = ([code, name, unit, svc]) => ({ code, name, unit, svc: !!svc, k: key(name), w: 0 });
+  D = { items: raw.items.map(mk), customers: raw.customers.map(([code, name]) => mk([code, name])) };
+  D.items.forEach((e, i) => { e.w = D.items.length - i; });  // جايين مترتبين بالأكثر بيعًا
+  D.byCode = Object.fromEntries(D.items.map(e => [e.code, e]));
+  const custByCode = Object.fromEntries(D.customers.map(e => [e.code, e]));
+  const cust = autocomplete($("#cust"), D.customers, e => { CUST = e; });
+  $("#add").addEventListener("click", () => { const r = addRow(); recalc(); $(".item", r.el).focus(); });
+  $("#grand").addEventListener("input", () => { const f = $("#grand"), v = latin(f.value); if (v !== f.value) f.value = v; recalc(); });
+  $("#grand").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("#grand").blur(); } });
+  restore(d => {
+    if (d && d.c && custByCode[d.c]) cust.set(custByCode[d.c]);
+    (d && d.r && d.r.length ? d.r : [null]).forEach(x => addRow(x));
+    if (d && d.g) $("#grand").value = d.g;
+    $("#form").hidden = false;
+    recalc();
+    if (!CUST) $("#cust").focus();
+  });
+}
+start();
+</script>
+</body>
+</html>
