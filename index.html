@@ -7,7 +7,7 @@
 <title>فاتورة جديدة</title>
 <script>
 // المفتاح بييجي بعد # في الرابط بس (المتصفح مش بيبعته للسيرفر). بنقراه قبل أي سكريبت تاني.
-window.EZ_EDIT = /[#&]d=/.test(location.hash);
+window.EZ_EDIT = /[#&]d=/.test(location.hash) || /[?&]e=1/.test(location.search);
 window.EZ_KEY = (location.hash.match(/[#&?]k=([A-Za-z0-9_-]{43})/) || location.search.match(/[?&]k=([A-Za-z0-9_-]{43})/) || [])[1] || null;
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
