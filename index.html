@@ -7,6 +7,7 @@
 <title>فاتورة جديدة</title>
 <script>
 // المفتاح بييجي بعد # في الرابط بس (المتصفح مش بيبعته للسيرفر). بنقراه قبل أي سكريبت تاني.
+window.EZ_EDIT = /[#&]d=/.test(location.hash);
 window.EZ_KEY = (location.hash.match(/[#&?]k=([A-Za-z0-9_-]{43})/) || location.search.match(/[?&]k=([A-Za-z0-9_-]{43})/) || [])[1] || null;
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -303,7 +304,7 @@ function payload() {
 function setButton(on) {
   if (tg) {
     const b = tg.MainButton;
-    b.setText("إرسال الفاتورة");
+    b.setText(window.EZ_EDIT ? "حفظ الفاتورة" : "إرسال الفاتورة");
     if (on) { b.enable(); b.color = tg.themeParams.button_color || b.color; } else b.disable();
     b.show();
   } else $("#fallback").disabled = !on;
@@ -348,7 +349,7 @@ async function start() {
     document.documentElement.dataset.scheme = tg.colorScheme;
     tg.MainButton.onClick(submit);
   } else {
-    const b = document.createElement("button"); b.id = "fallback"; b.type = "button"; b.textContent = "إرسال الفاتورة";
+    const b = document.createElement("button"); b.id = "fallback"; b.type = "button"; b.textContent = window.EZ_EDIT ? "حفظ الفاتورة" : "إرسال الفاتورة";
     b.addEventListener("click", submit); document.body.append(b);
   }
   if (!window.EZ_KEY || !window.EZ_DATA) return showErr("تعذر فتح البيانات. افتح النموذج من زر «📝 فاتورة جديدة» في البوت.");
