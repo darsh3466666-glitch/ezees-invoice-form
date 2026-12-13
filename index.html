@@ -323,7 +323,6 @@ function recalc() {
     complete++; sum = add(sum, [st.t.n, st.t.s]);
     const u = unitPrice(st.q, st.t);
     r.price.textContent = fmtPrice(u.p);
-    if (!u.exact) r.warn.textContent = `⚠ السعر غير منتهٍ: ${fmtDec(u.p[0], u.p[1])}، الإجمالي في Ezees سيصبح ${fmtMoney(u.ezees[0], u.ezees[1])} (فرق ${fmtDec(u.diff[0] < 0n ? -u.diff[0] : u.diff[0], u.diff[1])} قرش)`;
   }
   $("#sum").textContent = fmtMoney(sum[0], sum[1]);
   const gv = $("#grand").value.trim(), g = gv ? dec(gv) : null, gs = $("#gstat");
