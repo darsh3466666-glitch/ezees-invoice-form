@@ -90,7 +90,7 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
   <label><span>العميل</span>
     <div class="ac"><input id="cust" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><ul class="dd" hidden></ul></div>
   </label>
-  <label><span>تاريخ الفاتورة</span><input id="date" type="date"></label>
+  <label><span>تاريخ الفاتورة</span><input id="date" inputmode="numeric" autocomplete="off" placeholder="يوم/شهر/سنة" dir="ltr" style="text-align:left"></label>
   <section id="rows" style="display:grid;gap:12px"></section>
   <button id="add" type="button">+ صنف</button>
   <div class="sum"><span>المجموع</span><b id="sum">0</b></div>
@@ -291,16 +291,20 @@ function recalc() {
     if (diff[0] === 0n) { gs.className = "ok"; gs.textContent = "✔ يطابق المجموع"; }
     else { gs.className = "bad"; gs.textContent = `⚠ الفرق ${fmtDec(diff[0] < 0n ? -diff[0] : diff[0], diff[1])}`; }
   }
-  const valid = !!CUST && complete > 0 && partial === 0 && !(gv && !g) && !!$("#date").value;
+  const valid = !!CUST && complete > 0 && partial === 0 && !(gv && !g) && !!isoDate($("#date").value);
   setButton(valid);
   clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 400);
   return valid;
 }
+
+// التاريخ بصيغة البرنامج يوم/شهر/سنة، ويُرسل ISO داخليًا
+function isoDate(v){const m=String(v||"").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(!m)return null;const d=+m[1],mo=+m[2],y=+m[3],t=new Date(y,mo-1,d);return t.getFullYear()===y&&t.getMonth()===mo-1&&t.getDate()===d?`${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`:null;}
+function fmtDate(iso){const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}/${m[2]}/${m[1]}`:"";}
 function payload() {
   const l = [];
   for (const r of rows) { const st = rowState(r); if (st.ok) l.push([r.item.code, st.q.str, st.t.str]); }
   const g = dec($("#grand").value);
-  return JSON.stringify({ v: 1, c: CUST.code, l, g: g ? g.str : null, dt: $("#date").value || null });
+  return JSON.stringify({ v: 1, c: CUST.code, l, g: g ? g.str : null, dt: isoDate($("#date").value) });
 }
 function setButton(on) {
   if (tg) {
@@ -326,7 +330,7 @@ function saveDraft() {
   const r = rows.map(r => [r.item ? r.item.code : "", r.qty.value.trim(), r.tot.value.trim()]).filter(x => x.join(""));
   const g = $("#grand").value.trim();
   if (!CUST && !r.length && !g) tg.CloudStorage.removeItem("draft");
-  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g, dt: $("#date").value }).slice(0, 4096));
+  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g, dt: isoDate($("#date").value) || "" }).slice(0, 4096));
 }
 function restore(done) {
   const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
@@ -366,12 +370,12 @@ async function start() {
   $("#add").addEventListener("click", () => { const r = addRow(); recalc(); $(".item", r.el).focus(); });
   $("#grand").addEventListener("input", () => { const f = $("#grand"), v = latin(f.value); if (v !== f.value) f.value = v; recalc(); });
   $("#grand").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("#grand").blur(); } });
-  $("#date").addEventListener("change", recalc);
+  $("#date").addEventListener("input", () => { const f=$("#date"), d=latin(f.value).replace(/\D/g,"").slice(0,8); f.value=d.length>4?d.slice(0,2)+"/"+d.slice(2,4)+"/"+d.slice(4):d.length>2?d.slice(0,2)+"/"+d.slice(2):d; recalc(); });
   restore(d => {
     if (d && d.c && custByCode[d.c]) cust.set(custByCode[d.c]);
     (d && d.r && d.r.length ? d.r : [null]).forEach(x => addRow(x));
     if (d && d.g) $("#grand").value = d.g;
-    $("#date").value = (d && d.dt) || new Date().toLocaleDateString("en-CA");
+    $("#date").value = fmtDate((d && d.dt) || new Date().toLocaleDateString("en-CA"));
     $("#form").hidden = false;
     recalc();
     if (!CUST) $("#cust").focus();
