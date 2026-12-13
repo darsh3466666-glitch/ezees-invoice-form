@@ -39,14 +39,15 @@ body {
 main { padding: 10px 10px 96px; max-width: 640px; margin-inline: auto; display: grid; gap: 8px; }
 label { display: grid; gap: 3px; min-width: 0; }
 label > span { font-size: 13px; color: var(--muted); }
-input, output {
+input, textarea, output {
   width: 100%; min-height: 44px; padding-inline: 10px; font: inherit; font-size: 16px; color: var(--text);
   background: var(--bg); border: 1px solid var(--line); border-radius: 9px; outline: none;
   font-variant-numeric: tabular-nums;
 }
+textarea { resize: none; overflow: hidden; line-height: 1.35; padding-block: 9px; font-family: inherit; }
 output { display: flex; align-items: center; justify-content: flex-end; background: transparent; border-style: dashed; color: var(--muted); }
-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-input.invalid { border-color: var(--danger); }
+input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+input.invalid, textarea.invalid { border-color: var(--danger); }
 input[inputmode="decimal"] { direction: ltr; text-align: end; }
 .ac { position: relative; }
 .dd {
@@ -62,15 +63,17 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 /* جدول مضغوط: كل صنف سطر واحد (الصنف | الكمية | السعر | الإجمالي | حذف) */
 #table { border: 1px solid var(--line); border-radius: 12px; }
 .thead, .line {
-  display: grid; gap: 6px; align-items: center; padding: 6px 8px;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, .68fr) minmax(0, .8fr) minmax(0, .92fr) 32px;
+  display: grid; gap: 5px; align-items: center; padding: 6px;
+  grid-template-columns: minmax(0, 2.05fr) minmax(0, .55fr) minmax(0, .72fr) minmax(0, 1.08fr) 28px;
 }
 .thead { font-size: 13px; color: var(--muted); background: var(--surface); border-radius: 12px 12px 0 0; padding-block: 8px; }
 .thead span:not(:first-child) { text-align: end; }
 .row { border-top: 1px solid var(--line); }
 .row:first-child { border-top: 0; }
-.line input, .line output { min-height: 42px; padding-inline: 8px; font-size: 15px; border-radius: 8px; }
-.line .item { font-size: 15px; }
+.line input, .line textarea, .line output { min-height: 42px; padding-inline: 7px; font-size: 15px; border-radius: 8px; }
+.line .qty, .line .price, .line .tot { direction: ltr; text-align: end; font-variant-numeric: tabular-nums; font-size: 14.5px; padding-inline: 5px; }
+.line .tot { color: var(--ok); font-weight: 600; }
+.line .item { font-size: 15px; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 .row.svc .qty, .row.svc .price { display: none; }
 .row.svc .tot { grid-column: 4; }
 .row.svc .del { grid-column: 5; }
@@ -85,7 +88,7 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
   color: var(--accent); font: inherit; cursor: pointer;
 }
 .sum { display: flex; justify-content: space-between; align-items: baseline; padding-inline: 4px; }
-.sum b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.sum b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--ok); direction: ltr; }
 #gstat { font-size: 14px; }
 #gstat.ok { color: var(--ok); }
 #gstat.bad { color: var(--danger); }
@@ -113,7 +116,7 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 <template id="rowT">
   <div class="row">
     <div class="line">
-      <div class="ac"><input class="item" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="الصنف"><ul class="dd" hidden></ul></div>
+      <div class="ac"><textarea class="item" rows="1" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="الصنف"></textarea><ul class="dd" hidden></ul></div>
       <input class="qty" inputmode="decimal" autocomplete="off" enterkeyhint="next" aria-label="الكمية">
       <output class="price" aria-label="سعر الوحدة">—</output>
       <input class="tot" inputmode="decimal" autocomplete="off" enterkeyhint="next" aria-label="الإجمالي">
@@ -174,6 +177,35 @@ function fmtDec(n, s) {
   i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return (neg ? "-" : "") + i + (f ? "." + f : "");
 }
+// مثل اللينك: إجمالي بفاصلة آلاف ورقمين عشريين عند وجود كسور، وسعر برقمين عشريين دائمًا
+function fmtMoney(n, s) { const v = fmtDec(n, s); return v.includes(".") ? v.padEnd(v.indexOf(".") + 3, "0") : v; }
+function fmtPrice(p) {
+  let [n, d] = p;
+  if (d < 2) { n *= P10(2 - d); d = 2; }
+  else if (d > 2) { const div = P10(d - 2); n = (2n * n + div) / (2n * div); d = 2; }
+  const str = n.toString().padStart(3, "0");
+  return str.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + str.slice(-2);
+}
+// تنسيق حي أثناء الكتابة: فواصل آلاف لحظيًا مع الحفاظ على موضع المؤشر والكسور كما كُتبت
+function liveFmt(f) {
+  const old = f.value, pos = f.selectionStart ?? old.length;
+  let s = latin(old).replace(/٫/g, ".").replace(/[^\d.]/g, "");
+  const dot = s.indexOf(".");
+  if (dot >= 0) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, "");
+  let [i, fr] = s.split(".");
+  i = i.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const out = i + (fr !== undefined ? "." + fr.slice(0, 4) : "");
+  if (out === old) return;
+  let need = latin(old.slice(0, pos)).replace(/[^\d.]/g, "").length, p = 0;
+  while (p < out.length && need > 0) { if (/[\d.]/.test(out[p])) need--; p++; }
+  f.value = out;
+  try { f.setSelectionRange(p, p); } catch (e) {}
+}
+function blurFmt(f, money) {
+  const d = dec(f.value);
+  if (d) f.value = money ? fmtMoney(d.n, d.s) : fmtDec(d.n, d.s);
+}
+const fit = el => { if (el.tagName === "TEXTAREA") { el.style.height = "auto"; el.style.height = Math.max(42, el.scrollHeight) + "px"; } };
 // نفس bot.unit_price: أقل أرقام عشرية (لحد PREC) تخلّي السعر × الكمية = الإجمالي، تقريب نص لفوق
 function unitPrice(q, t) {
   let pn = 0n, d;
@@ -211,12 +243,12 @@ function autocomplete(input, list, onPick) {
   };
   const close = () => { ul.hidden = true; };
   function pick(e, silent) {
-    picked = e; input.value = e ? e.name : ""; input.classList.remove("invalid"); close();
+    picked = e; input.value = e ? e.name : ""; input.classList.remove("invalid"); fit(input); close();
     onPick(e); if (!silent) recalc();
   }
   input.addEventListener("input", () => {
     if (picked) { picked = null; onPick(null); }
-    res = search(input.value, list); on = 0; render(); recalc();
+    fit(input); res = search(input.value, list); on = 0; render(); recalc();
   });
   input.addEventListener("focus", () => { if (!picked) { res = search(input.value, list); on = 0; render(); } });
   input.addEventListener("keydown", ev => {
@@ -248,16 +280,16 @@ function addRow(init) {
     r.tot.setAttribute("aria-label", e && e.svc ? "المبلغ" : "الإجمالي");
   });
   for (const f of [r.qty, r.tot]) {
-    f.addEventListener("input", () => { const v = latin(f.value); if (v !== f.value) f.value = v; recalc(); });
+    f.addEventListener("input", () => { liveFmt(f); recalc(); });
     f.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); next(f); } });
-    f.addEventListener("blur", () => f.classList.toggle("invalid", !!f.value.trim() && !(dec(f.value) && dec(f.value).n > 0n)));
+    f.addEventListener("blur", () => { blurFmt(f, f === r.tot); f.classList.toggle("invalid", !!f.value.trim() && !(dec(f.value) && dec(f.value).n > 0n)); recalc(); });
   }
   $(".del", el).addEventListener("click", () => {
     if (rows.length === 1) { r.ac.set(null); r.qty.value = r.tot.value = ""; }
     else { rows.splice(rows.indexOf(r), 1); el.remove(); }
     recalc();
   });
-  if (init) { r.ac.set(D.byCode[init[0]] || null); r.qty.value = init[1] || ""; r.tot.value = init[2] || ""; }
+  if (init) { r.ac.set(D.byCode[init[0]] || null); r.qty.value = init[1] || ""; r.tot.value = init[2] || ""; blurFmt(r.qty); blurFmt(r.tot, true); }
   rows.push(r); $("#rows").append(el);
   return r;
 }
@@ -270,7 +302,7 @@ function rowState(r) {
   return ok ? { ok: true, q, t, svc } : { partial: true };
 }
 function fields() {
-  return [...document.querySelectorAll("#cust, .row input, #grand")].filter(f => f.offsetParent !== null);
+  return [...document.querySelectorAll("#cust, .row input, .row textarea, #grand")].filter(f => f.offsetParent !== null);
 }
 function next(el) {
   const fs = fields(), i = fs.indexOf(el);
@@ -290,17 +322,17 @@ function recalc() {
     if (!st.ok) continue;
     complete++; sum = add(sum, [st.t.n, st.t.s]);
     const u = unitPrice(st.q, st.t);
-    r.price.textContent = fmtDec(u.p[0], u.p[1]);
-    if (!u.exact) r.warn.textContent = `⚠ السعر غير منتهٍ: ${fmtDec(u.p[0], u.p[1])}، الإجمالي في Ezees سيصبح ${fmtDec(u.ezees[0], u.ezees[1])} (فرق ${fmtDec(u.diff[0] < 0n ? -u.diff[0] : u.diff[0], u.diff[1])} قرش)`;
+    r.price.textContent = fmtPrice(u.p);
+    if (!u.exact) r.warn.textContent = `⚠ السعر غير منتهٍ: ${fmtDec(u.p[0], u.p[1])}، الإجمالي في Ezees سيصبح ${fmtMoney(u.ezees[0], u.ezees[1])} (فرق ${fmtDec(u.diff[0] < 0n ? -u.diff[0] : u.diff[0], u.diff[1])} قرش)`;
   }
-  $("#sum").textContent = fmtDec(sum[0], sum[1]);
+  $("#sum").textContent = fmtMoney(sum[0], sum[1]);
   const gv = $("#grand").value.trim(), g = gv ? dec(gv) : null, gs = $("#gstat");
   gs.className = ""; gs.textContent = "";
   if (gv && !g) { gs.className = "bad"; gs.textContent = "رقم غير صالح"; }
   else if (g && complete) {
     const diff = add([g.n, g.s], [-sum[0], sum[1]]);
     if (diff[0] === 0n) { gs.className = "ok"; gs.textContent = "✔ يطابق المجموع"; }
-    else { gs.className = "bad"; gs.textContent = `⚠ الفرق ${fmtDec(diff[0] < 0n ? -diff[0] : diff[0], diff[1])}`; }
+    else { gs.className = "bad"; gs.textContent = `⚠ الفرق ${fmtMoney(diff[0] < 0n ? -diff[0] : diff[0], diff[1])}`; }
   }
   const valid = !!CUST && complete > 0 && partial === 0 && !(gv && !g) && !!isoDate($("#date").value);
   setButton(valid);
@@ -379,19 +411,22 @@ async function start() {
   const custByCode = Object.fromEntries(D.customers.map(e => [e.code, e]));
   const cust = autocomplete($("#cust"), D.customers, e => { CUST = e; });
   $("#add").addEventListener("click", () => { const r = addRow(); recalc(); $(".item", r.el).focus(); });
-  $("#grand").addEventListener("input", () => { const f = $("#grand"), v = latin(f.value); if (v !== f.value) f.value = v; recalc(); });
+  $("#grand").addEventListener("input", () => { liveFmt($("#grand")); recalc(); });
+  $("#grand").addEventListener("blur", () => { blurFmt($("#grand"), true); recalc(); });
   $("#grand").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("#grand").blur(); } });
   $("#date").addEventListener("input", () => { const f=$("#date"), d=latin(f.value).replace(/\D/g,"").slice(0,8); f.value=d.length>4?d.slice(0,2)+"/"+d.slice(2,4)+"/"+d.slice(4):d.length>2?d.slice(0,2)+"/"+d.slice(2):d; recalc(); });
   restore(d => {
     if (d && d.c && custByCode[d.c]) cust.set(custByCode[d.c]);
     (d && d.r && d.r.length ? d.r : [null]).forEach(x => addRow(x));
-    if (d && d.g) $("#grand").value = d.g;
+    if (d && d.g) { $("#grand").value = d.g; blurFmt($("#grand"), true); }
     $("#date").value = fmtDate((d && d.dt) || new Date().toLocaleDateString("en-CA"));
     $("#form").hidden = false;
+    document.querySelectorAll(".item").forEach(fit);
     recalc();
     if (!CUST) $("#cust").focus();
   });
 }
+addEventListener("resize", () => document.querySelectorAll(".item").forEach(fit));
 start();
 </script>
 </body>
