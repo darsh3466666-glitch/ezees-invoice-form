@@ -90,6 +90,7 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
   <label><span>العميل</span>
     <div class="ac"><input id="cust" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><ul class="dd" hidden></ul></div>
   </label>
+  <label><span>تاريخ الفاتورة</span><input id="date" type="date"></label>
   <section id="rows" style="display:grid;gap:12px"></section>
   <button id="add" type="button">+ صنف</button>
   <div class="sum"><span>المجموع</span><b id="sum">0</b></div>
@@ -290,7 +291,7 @@ function recalc() {
     if (diff[0] === 0n) { gs.className = "ok"; gs.textContent = "✔ يطابق المجموع"; }
     else { gs.className = "bad"; gs.textContent = `⚠ الفرق ${fmtDec(diff[0] < 0n ? -diff[0] : diff[0], diff[1])}`; }
   }
-  const valid = !!CUST && complete > 0 && partial === 0 && !(gv && !g);
+  const valid = !!CUST && complete > 0 && partial === 0 && !(gv && !g) && !!$("#date").value;
   setButton(valid);
   clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 400);
   return valid;
@@ -299,7 +300,7 @@ function payload() {
   const l = [];
   for (const r of rows) { const st = rowState(r); if (st.ok) l.push([r.item.code, st.q.str, st.t.str]); }
   const g = dec($("#grand").value);
-  return JSON.stringify({ v: 1, c: CUST.code, l, g: g ? g.str : null });
+  return JSON.stringify({ v: 1, c: CUST.code, l, g: g ? g.str : null, dt: $("#date").value || null });
 }
 function setButton(on) {
   if (tg) {
@@ -325,7 +326,7 @@ function saveDraft() {
   const r = rows.map(r => [r.item ? r.item.code : "", r.qty.value.trim(), r.tot.value.trim()]).filter(x => x.join(""));
   const g = $("#grand").value.trim();
   if (!CUST && !r.length && !g) tg.CloudStorage.removeItem("draft");
-  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g }).slice(0, 4096));
+  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g, dt: $("#date").value }).slice(0, 4096));
 }
 function restore(done) {
   const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
@@ -365,10 +366,12 @@ async function start() {
   $("#add").addEventListener("click", () => { const r = addRow(); recalc(); $(".item", r.el).focus(); });
   $("#grand").addEventListener("input", () => { const f = $("#grand"), v = latin(f.value); if (v !== f.value) f.value = v; recalc(); });
   $("#grand").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("#grand").blur(); } });
+  $("#date").addEventListener("change", recalc);
   restore(d => {
     if (d && d.c && custByCode[d.c]) cust.set(custByCode[d.c]);
     (d && d.r && d.r.length ? d.r : [null]).forEach(x => addRow(x));
     if (d && d.g) $("#grand").value = d.g;
+    $("#date").value = (d && d.dt) || new Date().toLocaleDateString("en-CA");
     $("#form").hidden = false;
     recalc();
     if (!CUST) $("#cust").focus();
