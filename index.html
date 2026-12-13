@@ -70,7 +70,18 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 .thead span:not(:first-child) { text-align: end; }
 .row { border-top: 1px solid var(--line); }
 .row:first-child { border-top: 0; }
-.line input, .line textarea, .line output { min-height: 42px; padding-inline: 7px; font-size: 15px; border-radius: 8px; }
+.line input, .line textarea, .line output {
+  min-height: 42px; padding-inline: 7px; font-size: 15px; border-radius: 8px;
+  border: 1.5px solid color-mix(in srgb, var(--text) 38%, transparent);
+  background: var(--surface);
+}
+.line output { border-style: dashed; background: transparent; }
+.line input:focus, .line textarea:focus {
+  border: 2px solid var(--accent); background: var(--bg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.thead span { border-inline-end: 1px solid color-mix(in srgb, var(--text) 25%, transparent); padding-inline-end: 6px; }
+.thead span:last-child { border-inline-end: 0; }
 .line .qty, .line .price, .line .tot { direction: ltr; text-align: end; font-variant-numeric: tabular-nums; font-size: 14.5px; padding-inline: 5px; }
 .line .tot { color: var(--ok); font-weight: 600; }
 .line .item { font-size: 15px; text-align: right; white-space: normal; overflow-wrap: anywhere; }
