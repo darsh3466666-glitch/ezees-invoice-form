@@ -36,21 +36,21 @@ body {
   letter-spacing: 0;
   -webkit-text-size-adjust: 100%;
 }
-main { padding: 12px 12px 96px; max-width: 640px; margin-inline: auto; display: grid; gap: 12px; }
-label, .cell { display: grid; gap: 4px; min-width: 0; }
-label > span, .cell > span { font-size: 13px; color: var(--muted); }
+main { padding: 10px 10px 96px; max-width: 640px; margin-inline: auto; display: grid; gap: 8px; }
+label { display: grid; gap: 3px; min-width: 0; }
+label > span { font-size: 13px; color: var(--muted); }
 input, output {
-  width: 100%; min-height: 48px; padding-inline: 12px; font: inherit; font-size: 16px; color: var(--text);
-  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; outline: none;
+  width: 100%; min-height: 44px; padding-inline: 10px; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 9px; outline: none;
   font-variant-numeric: tabular-nums;
 }
-output { display: flex; align-items: center; background: transparent; border-style: dashed; color: var(--muted); }
+output { display: flex; align-items: center; justify-content: flex-end; background: transparent; border-style: dashed; color: var(--muted); }
 input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 input.invalid { border-color: var(--danger); }
 input[inputmode="decimal"] { direction: ltr; text-align: end; }
 .ac { position: relative; }
 .dd {
-  position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 10; margin: 0; padding: 4px; list-style: none;
+  position: absolute; inset-inline-start: 0; min-width: min(260px, 82vw); top: calc(100% + 4px); z-index: 10; margin: 0; padding: 4px; list-style: none;
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .18);
   max-height: 320px; overflow-y: auto;
 }
@@ -59,16 +59,26 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 .dd li.on { background: var(--surface); }
 .dd li bdi { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .dd li.none { color: var(--muted); cursor: default; }
-.row { background: var(--surface); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
-.nums { display: grid; grid-template-columns: 1fr 1fr 1fr 48px; gap: 8px; align-items: end; }
-.row.svc .nums { grid-template-columns: 2fr 1fr 48px; }
-.row.svc .q, .row.svc .pc { display: none; }
-.row.svc .nums .t { grid-column: span 2; }
-.del {
-  width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-  color: var(--muted); font: inherit; font-size: 18px; cursor: pointer;
+/* جدول مضغوط: كل صنف سطر واحد (الصنف | الكمية | السعر | الإجمالي | حذف) */
+#table { border: 1px solid var(--line); border-radius: 12px; }
+.thead, .line {
+  display: grid; gap: 6px; align-items: center; padding: 6px 8px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, .68fr) minmax(0, .8fr) minmax(0, .92fr) 32px;
 }
-.warn { font-size: 13px; color: var(--warn); }
+.thead { font-size: 13px; color: var(--muted); background: var(--surface); border-radius: 12px 12px 0 0; padding-block: 8px; }
+.thead span:not(:first-child) { text-align: end; }
+.row { border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.line input, .line output { min-height: 42px; padding-inline: 8px; font-size: 15px; border-radius: 8px; }
+.line .item { font-size: 15px; }
+.row.svc .qty, .row.svc .price { display: none; }
+.row.svc .tot { grid-column: 4; }
+.row.svc .del { grid-column: 5; }
+.del {
+  width: 32px; height: 42px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; padding: 0;
+}
+.warn { font-size: 13px; color: var(--warn); padding: 0 8px 6px; }
 .warn:empty, #gstat:empty { display: none; }
 #add {
   min-height: 48px; border: 1px dashed var(--accent); border-radius: 10px; background: transparent;
@@ -91,7 +101,10 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
     <div class="ac"><input id="cust" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><ul class="dd" hidden></ul></div>
   </label>
   <label><span>تاريخ الفاتورة</span><input id="date" inputmode="numeric" autocomplete="off" placeholder="يوم/شهر/سنة" dir="ltr" style="text-align:left"></label>
-  <section id="rows" style="display:grid;gap:12px"></section>
+  <section id="table">
+    <div class="thead"><span>الصنف</span><span>الكمية</span><span>السعر</span><span>الإجمالي</span><span></span></div>
+    <div id="rows"></div>
+  </section>
   <button id="add" type="button">+ صنف</button>
   <div class="sum"><span>المجموع</span><b id="sum">0</b></div>
   <label><span>إجمالي الفاتورة المكتوب</span><input id="grand" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
@@ -99,13 +112,11 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 </main>
 <template id="rowT">
   <div class="row">
-    <label class="cell"><span>الصنف</span>
-      <div class="ac"><input class="item" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next"><ul class="dd" hidden></ul></div>
-    </label>
-    <div class="nums">
-      <label class="q"><span>الكمية</span><input class="qty" inputmode="decimal" autocomplete="off" enterkeyhint="next"></label>
-      <label class="t"><span>الإجمالي</span><input class="tot" inputmode="decimal" autocomplete="off" enterkeyhint="next"></label>
-      <div class="cell pc"><span>سعر الوحدة</span><output class="price">—</output></div>
+    <div class="line">
+      <div class="ac"><input class="item" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="الصنف"><ul class="dd" hidden></ul></div>
+      <input class="qty" inputmode="decimal" autocomplete="off" enterkeyhint="next" aria-label="الكمية">
+      <output class="price" aria-label="سعر الوحدة">—</output>
+      <input class="tot" inputmode="decimal" autocomplete="off" enterkeyhint="next" aria-label="الإجمالي">
       <button class="del" type="button" aria-label="حذف">✕</button>
     </div>
     <div class="warn"></div>
@@ -234,7 +245,7 @@ function addRow(init) {
   r.ac = autocomplete($(".item", el), D.items, e => {
     r.item = e;
     el.classList.toggle("svc", !!(e && e.svc));
-    $(".t span", el).textContent = e && e.svc ? "المبلغ" : "الإجمالي";
+    r.tot.setAttribute("aria-label", e && e.svc ? "المبلغ" : "الإجمالي");
   });
   for (const f of [r.qty, r.tot]) {
     f.addEventListener("input", () => { const v = latin(f.value); if (v !== f.value) f.value = v; recalc(); });
