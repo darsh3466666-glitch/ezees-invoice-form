@@ -103,15 +103,6 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 #err { color: var(--danger); padding: 16px; text-align: center; }
 #fallback { position: fixed; inset-inline: 12px; bottom: 12px; min-height: 48px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; }
 #fallback:disabled { opacity: .45; }
-/* أسهم التنقل بين الخانات: تظهر وقت الكتابة بس، فوق زر الإرسال */
-#nav { position: fixed; bottom: 76px; inset-inline-end: 12px; display: flex; gap: 6px; z-index: 20; }
-#nav[hidden] { display: none; }
-#nav button {
-  width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line);
-  background: var(--surface); color: var(--text); font: inherit; font-size: 20px; cursor: pointer;
-  box-shadow: 0 4px 14px rgb(0 0 0 / .22); touch-action: manipulation;
-}
-#nav button:active { border-color: var(--accent); color: var(--accent); }
 </style>
 </head>
 <body>
@@ -128,10 +119,6 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
   <button id="add" type="button">+ صنف</button>
   <div class="sum"><span>المجموع</span><b id="sum">0</b></div>
 </main>
-<div id="nav" hidden>
-  <button id="prevF" type="button" aria-label="الخانة السابقة">→</button>
-  <button id="nextF" type="button" aria-label="الخانة التالية">←</button>
-</div>
 <template id="rowT">
   <div class="row">
     <div class="line">
@@ -360,6 +347,8 @@ function moveRow(el, delta) {
 function arrowNav(el, ev) {
   if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
     ev.preventDefault(); moveRow(el, ev.key === "ArrowDown" ? 1 : -1);
+  } else if (ev.key === "ArrowLeft" && el.classList && el.classList.contains("item")) {
+    ev.preventDefault(); move(el, 1);  // شمال من الصنف = كمية دائمًا (طلب مصطفى 2026-12-14)
   } else if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
     const s = el.selectionStart, e = el.selectionEnd, len = el.value.length, all = len > 0 && s === 0 && e === len;
     if (ev.key === "ArrowRight" && (all || s === len)) { ev.preventDefault(); move(el, -1); }
@@ -461,12 +450,6 @@ async function start() {
     if (ev.key === "Enter") { ev.preventDefault(); move($("#date"), ev.shiftKey ? -1 : 1); }
     else arrowNav($("#date"), ev);
   });
-  // زرارين الأسهم على الشاشة (للهاتف): pointerdown من غير ما يسرقوا التركيز أو يقفلوا الكيبورد
-  for (const [id, delta] of [["#prevF", -1], ["#nextF", 1]])
-    $(id).addEventListener("pointerdown", ev => { ev.preventDefault(); move(document.activeElement, delta); });
-  const isField = el => el && el.matches && el.matches("#cust, #date, .row input, .row textarea");
-  document.addEventListener("focusin", ev => { if (isField(ev.target)) $("#nav").hidden = false; });
-  document.addEventListener("focusout", () => setTimeout(() => { if (!isField(document.activeElement)) $("#nav").hidden = true; }, 0));
   restore(d => {
     if (d && d.c && custByCode[d.c]) cust.set(custByCode[d.c]);
     (d && d.r && d.r.length ? d.r : [null]).forEach(x => addRow(x));
