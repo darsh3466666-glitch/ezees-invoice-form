@@ -319,7 +319,11 @@ function next(el) {
   const fs = fields(), i = fs.indexOf(el);
   const last = rows[rows.length - 1];
   if (last && (el === last.tot) && rowState(last).ok) { const r = addRow(); recalc(); $(".item", r.el).focus(); return; }
-  if (i >= 0 && i < fs.length - 1) fs[i + 1].focus(); else el.blur();
+  if (i >= 0 && i < fs.length - 1) {
+    const f = fs[i + 1]; f.focus();
+    // Enter على كمية/إجمالي مكتوبين (آخر فاتورة): تحديد الكل للكتابة فوقهما دون مسح
+    if (f.matches(".qty, .tot, #grand")) requestAnimationFrame(() => f.select());
+  } else el.blur();
 }
 
 // ---------- الحساب والزر ----------
