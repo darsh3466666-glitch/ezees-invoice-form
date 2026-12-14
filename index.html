@@ -93,16 +93,13 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
   color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; padding: 0;
 }
 .warn { font-size: 13px; color: var(--warn); padding: 0 8px 6px; }
-.warn:empty, #gstat:empty { display: none; }
+.warn:empty { display: none; }
 #add {
   min-height: 48px; border: 1px dashed var(--accent); border-radius: 10px; background: transparent;
   color: var(--accent); font: inherit; cursor: pointer;
 }
 .sum { display: flex; justify-content: space-between; align-items: baseline; padding-inline: 4px; }
 .sum b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--ok); direction: ltr; }
-#gstat { font-size: 14px; }
-#gstat.ok { color: var(--ok); }
-#gstat.bad { color: var(--danger); }
 #err { color: var(--danger); padding: 16px; text-align: center; }
 #fallback { position: fixed; inset-inline: 12px; bottom: 12px; min-height: 48px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent); font: inherit; }
 #fallback:disabled { opacity: .45; }
@@ -121,8 +118,6 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
   </section>
   <button id="add" type="button">+ صنف</button>
   <div class="sum"><span>المجموع</span><b id="sum">0</b></div>
-  <label><span>إجمالي الفاتورة المكتوب</span><input id="grand" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
-  <div id="gstat"></div>
 </main>
 <template id="rowT">
   <div class="row">
@@ -313,7 +308,7 @@ function rowState(r) {
   return ok ? { ok: true, q, t, svc } : { partial: true };
 }
 function fields() {
-  return [...document.querySelectorAll("#cust, .row input, .row textarea, #grand")].filter(f => f.offsetParent !== null);
+  return [...document.querySelectorAll("#cust, .row input, .row textarea")].filter(f => f.offsetParent !== null);
 }
 function next(el) {
   const fs = fields(), i = fs.indexOf(el);
@@ -322,7 +317,7 @@ function next(el) {
   if (i >= 0 && i < fs.length - 1) {
     const f = fs[i + 1]; f.focus();
     // Enter على كمية/إجمالي مكتوبين (آخر فاتورة): تحديد الكل للكتابة فوقهما دون مسح
-    if (f.matches(".qty, .tot, #grand")) requestAnimationFrame(() => f.select());
+    if (f.matches(".qty, .tot")) requestAnimationFrame(() => f.select());
   } else el.blur();
 }
 
@@ -340,15 +335,7 @@ function recalc() {
     r.price.textContent = fmtPrice(u.p);
   }
   $("#sum").textContent = fmtMoney(sum[0], sum[1]);
-  const gv = $("#grand").value.trim(), g = gv ? dec(gv) : null, gs = $("#gstat");
-  gs.className = ""; gs.textContent = "";
-  if (gv && !g) { gs.className = "bad"; gs.textContent = "رقم غير صالح"; }
-  else if (g && complete) {
-    const diff = add([g.n, g.s], [-sum[0], sum[1]]);
-    if (diff[0] === 0n) { gs.className = "ok"; gs.textContent = "✔ يطابق المجموع"; }
-    else { gs.className = "bad"; gs.textContent = `⚠ الفرق ${fmtMoney(diff[0] < 0n ? -diff[0] : diff[0], diff[1])}`; }
-  }
-  const valid = !!CUST && complete > 0 && partial === 0 && !(gv && !g) && !!isoDate($("#date").value);
+  const valid = !!CUST && complete > 0 && partial === 0 && !!isoDate($("#date").value);
   setButton(valid);
   clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 400);
   return valid;
@@ -360,8 +347,7 @@ function fmtDate(iso){const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})$/)
 function payload() {
   const l = [];
   for (const r of rows) { const st = rowState(r); if (st.ok) l.push([r.item.code, st.q.str, st.t.str]); }
-  const g = dec($("#grand").value);
-  return JSON.stringify({ v: 1, c: CUST.code, l, g: g ? g.str : null, dt: isoDate($("#date").value) });
+  return JSON.stringify({ v: 1, c: CUST.code, l, g: null, dt: isoDate($("#date").value) });
 }
 function setButton(on) {
   if (tg) {
@@ -385,9 +371,8 @@ const cloud = () => !!(tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVers
 function saveDraft() {
   if (!cloud() || sent) return;
   const r = rows.map(r => [r.item ? r.item.code : "", r.qty.value.trim(), r.tot.value.trim()]).filter(x => x.join(""));
-  const g = $("#grand").value.trim();
-  if (!CUST && !r.length && !g) tg.CloudStorage.removeItem("draft");
-  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g, dt: isoDate($("#date").value) || "" }).slice(0, 4096));
+  if (!CUST && !r.length) tg.CloudStorage.removeItem("draft");
+  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g: "", dt: isoDate($("#date").value) || "" }).slice(0, 4096));
 }
 function restore(done) {
   const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
@@ -425,14 +410,10 @@ async function start() {
   const custByCode = Object.fromEntries(D.customers.map(e => [e.code, e]));
   const cust = autocomplete($("#cust"), D.customers, e => { CUST = e; });
   $("#add").addEventListener("click", () => { const r = addRow(); recalc(); $(".item", r.el).focus(); });
-  $("#grand").addEventListener("input", () => { liveFmt($("#grand")); recalc(); });
-  $("#grand").addEventListener("blur", () => { blurFmt($("#grand"), true); recalc(); });
-  $("#grand").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("#grand").blur(); } });
   $("#date").addEventListener("input", () => { const f=$("#date"), d=latin(f.value).replace(/\D/g,"").slice(0,8); f.value=d.length>4?d.slice(0,2)+"/"+d.slice(2,4)+"/"+d.slice(4):d.length>2?d.slice(0,2)+"/"+d.slice(2):d; recalc(); });
   restore(d => {
     if (d && d.c && custByCode[d.c]) cust.set(custByCode[d.c]);
     (d && d.r && d.r.length ? d.r : [null]).forEach(x => addRow(x));
-    if (d && d.g) { $("#grand").value = d.g; blurFmt($("#grand"), true); }
     $("#date").value = fmtDate((d && d.dt) || new Date().toLocaleDateString("en-CA"));
     $("#form").hidden = false;
     document.querySelectorAll(".item").forEach(fit);
