@@ -317,10 +317,10 @@ function fields() {
 function focusField(f) {
   if (!f) return;
   f.focus();
-  // الوصول لكمية/إجمالي مكتوبين (آخر فاتورة): تحديد الكل للكتابة فوقهما دون مسح
-  if (f.matches(".qty, .tot")) requestAnimationFrame(() => f.select());
-  else requestAnimationFrame(() => { try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} });
+  // الوصول لأي خانة مكتوبة (صنف/عميل/كمية/إجمالي): تحديد الكل، يكتب فوقها أو Enter يكمل وهي زي ما هي
   f.scrollIntoView({ block: "nearest" });
+  const sel = () => { try { f.id === "date" ? f.setSelectionRange(f.value.length, f.value.length) : f.setSelectionRange(0, f.value.length); } catch (e) {} };
+  sel(); requestAnimationFrame(sel);
 }
 // تنقل تسلسلي: عميل ← صنف ← كمية ← إجمالي ← صنف السطر اللي بعده (والعكس بالسالب)
 function move(el, delta) {
