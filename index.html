@@ -63,8 +63,8 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 /* جدول مضغوط: كل صنف سطر واحد (الصنف | الكمية | السعر | الإجمالي | حذف) */
 #table { border: 1px solid var(--line); border-radius: 12px; }
 .thead, .line {
-  display: grid; gap: 5px; align-items: center; padding: 6px;
-  grid-template-columns: minmax(0, 2.05fr) minmax(0, .55fr) minmax(0, .72fr) minmax(0, 1.08fr) 28px;
+  display: grid; gap: 4px; align-items: center; padding: 6px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(72px, .85fr) minmax(60px, .7fr) minmax(76px, 1fr) 24px;
 }
 .thead { font-size: 13px; color: var(--muted); background: var(--surface); border-radius: 12px 12px 0 0; padding-block: 8px; }
 .thead span:not(:first-child) { text-align: end; }
@@ -82,7 +82,7 @@ input[inputmode="decimal"] { direction: ltr; text-align: end; }
 }
 .thead span { border-inline-end: 1px solid color-mix(in srgb, var(--text) 25%, transparent); padding-inline-end: 6px; }
 .thead span:last-child { border-inline-end: 0; }
-.line .qty, .line .price, .line .tot { direction: ltr; text-align: end; font-variant-numeric: tabular-nums; font-size: 14.5px; padding-inline: 5px; }
+.line .qty, .line .price, .line .tot { direction: ltr; text-align: end; font-variant-numeric: tabular-nums; font-size: 14.5px; padding-inline: 4px; }
 .line .tot { color: var(--ok); font-weight: 600; }
 .line .item { font-size: 15px; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 .row.svc .qty, .row.svc .price { display: none; }
