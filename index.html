@@ -179,6 +179,7 @@ function dec(s) {
   s = norm(s);
   if (/^\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");
   s = s.replace(/,/g, "");
+  if (s.startsWith(".")) s = "0" + s;  // كمية مكتوبة .5 تعني 0.5 وتدخل المجموع (2026-12-15)
   if (!/^\d{1,12}(\.\d{1,4})?$/.test(s)) return null;
   const [a, b = ""] = s.split(".");
   return { n: BigInt(a + b), s: b.length, str: s };
