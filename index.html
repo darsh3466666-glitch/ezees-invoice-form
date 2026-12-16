@@ -448,6 +448,10 @@ async function start() {
     const b = document.createElement("button"); b.id = "fallback"; b.type = "button"; b.textContent = window.EZ_EDIT ? "حفظ الفاتورة" : "إرسال الفاتورة";
     b.addEventListener("click", submit); document.body.append(b);
   }
+  // Ctrl+S يحفظ/يرسل الفاتورة مثل الزر تمامًا (طلب مصطفى 2026-12-16)، من أي خانة
+  document.addEventListener("keydown", ev => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.code === "KeyS") { ev.preventDefault(); submit(); }
+  }, true);
   if (!window.EZ_KEY || !window.EZ_DATA) return showErr("تعذر فتح البيانات. افتح النموذج من زر «📝 فاتورة جديدة» في البوت.");
   let raw;
   try { raw = await decrypt(); } catch (e) { return showErr("تعذر فتح البيانات. حدّث رابط النموذج من البوت."); }
