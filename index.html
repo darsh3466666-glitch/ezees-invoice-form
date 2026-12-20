@@ -464,7 +464,16 @@ function restore(done) {
   const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
   if (m) { try { return done(JSON.parse(new TextDecoder().decode(b64d(m[1])))); } catch (e) {} }
   if (!cloud()) return done(null);
-  tg.CloudStorage.getItem("draft", (err, v) => { try { done(!err && v ? JSON.parse(v) : null); } catch (e) { done(null); } });
+  tg.CloudStorage.getItem("draft", (err, v) => { try {
+    const d = !err && v ? JSON.parse(v) : null;
+    // مسودة محفوظة من يوم فات ما ترجعش بتاريخها القديم بصمت (مصطفى
+    // 2026-12-20: مجدي 1,900 اتأكدت 20/12 بتاريخ 19/12): التاريخ
+    // يرجع للنهاردة والعميل والأسطر زي ما هما. حمولة البوت في الرابط
+    // (تعديل/آخر فاتورة) تاريخها مقصود فلا تلمس — دي فوق، مش هنا
+    const today = new Date().toLocaleDateString("en-CA");
+    if (d && d.dt && d.dt !== today) d.dt = today;
+    done(d);
+  } catch (e) { done(null); } });
 }
 
 // ---------- التشغيل ----------
