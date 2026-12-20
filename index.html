@@ -458,7 +458,7 @@ function saveDraft() {
   if (!cloud() || sent) return;
   const r = rows.map(r => [r.item ? r.item.code : "", r.qty.value.trim(), r.tot.value.trim()]).filter(x => x.join(""));
   if (!CUST && !r.length) tg.CloudStorage.removeItem("draft");
-  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", r, g: "", dt: isoDate($("#date").value) || "" }).slice(0, 4096));
+  else tg.CloudStorage.setItem("draft", JSON.stringify({ c: CUST ? CUST.code : "", cn: CUST ? CUST.name : "", r, g: "", dt: isoDate($("#date").value) || "" }).slice(0, 4096));
 }
 function restore(done) {
   const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]+)/);
@@ -521,6 +521,12 @@ async function start() {
     // الخلاط لآخر فاتورة بس (علامة البوت m=last، أو رابط تعديل كل إجمالياته فارغة = آخر فاتورة قديم)
     KH = !!(d && (d.m === "last" || (window.EZ_EDIT && d.r && d.r.length && d.r.every(x => x[0] && x[1] && !x[2]))));
     if (KH) { $("#khwrap").hidden = false; $("#daterow").classList.add("kh"); }
+    // عميل جديد في حمولة البوت (cn) ولسه مش في data.js المنشورة: يدخل القائمة
+    // ويظهر مختارًا بدل ما يسقط بصمت (مصطفى 2026-12-20). حمولة قديمة بلا cn زي ما هي.
+    if (d && d.c && !custByCode[d.c] && typeof d.cn === "string" && d.cn.trim()) {
+      const e = mk([String(d.c), d.cn.trim()]);
+      D.customers.push(e); custByCode[e.code] = e;
+    }
     if (d && d.c && custByCode[d.c]) cust.set(custByCode[d.c]);
     (d && d.r && d.r.length ? d.r : [null]).forEach(x => addRow(x));
     if (KH) for (const r of rows) if (!(r.item && r.item.svc)) {
