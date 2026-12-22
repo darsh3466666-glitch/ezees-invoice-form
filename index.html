@@ -11,7 +11,6 @@ window.EZ_EDIT = /[#&]d=/.test(location.hash) || /[?&]e=1/.test(location.search)
 window.EZ_KEY = (location.hash.match(/[#&?]k=([A-Za-z0-9_-]{43})/) || location.search.match(/[?&]k=([A-Za-z0-9_-]{43})/) || [])[1] || null;
 </script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="data.js"></script>
 <style>
 :root {
   --bg: var(--tg-theme-bg-color, #ffffff);
@@ -484,6 +483,24 @@ async function decrypt() {
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(window.EZ_DATA.n) }, k, b64d(window.EZ_DATA.c));
   return JSON.parse(new TextDecoder().decode(pt));
 }
+// بيانات القوائم تُجلب طازة كل فتح بلا كاش (مصطفى 2026-12-22 «ليه متحدثش»:
+// عميل جديد اتنشر 16:49 والفورم فتح data.js قديمة من كاش تيليجرام فما عرفوش).
+/// الرابط الثابت وزر القائمة الدائم كانا يخدمان نسخة ما قبل النشر.
+async function loadData() {
+  for (const u of ["data.js?v=" + Date.now(), "data.js"]) {
+    try {
+      const r = await fetch(u, { cache: "no-store" });
+      if (!r.ok) continue;
+      const m = (await r.text()).match(/window\.EZ_DATA=(\{.*\});?\s*$/s);
+      if (m) { window.EZ_DATA = JSON.parse(m[1]); return; }
+    } catch (e) { /* جرّب البديل */ }
+  }
+  await new Promise(res => {  // احتياطي file:// في الاختبارات المحلية
+    const sc = document.createElement("script");
+    sc.src = "data.js"; sc.onload = res; sc.onerror = res;
+    document.head.append(sc);
+  });
+}
 async function start() {
   if (tg) {
     tg.ready(); tg.expand();
@@ -498,6 +515,7 @@ async function start() {
   document.addEventListener("keydown", ev => {
     if ((ev.ctrlKey || ev.metaKey) && ev.code === "KeyS") { ev.preventDefault(); submit(); }
   }, true);
+  await loadData();
   if (!window.EZ_KEY || !window.EZ_DATA) return showErr("تعذر فتح البيانات. افتح النموذج من زر «📝 فاتورة جديدة» في البوت.");
   let raw;
   try { raw = await decrypt(); } catch (e) { return showErr("تعذر فتح البيانات. حدّث رابط النموذج من البوت."); }
