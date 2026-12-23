@@ -151,10 +151,10 @@ function norm(s) {
   return latin(s).replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
     .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\u00a0/g, " ").replace(/٫/g, ".").replace(/٬/g, ",").replace(/\s+/g, " ").trim();
 }
-function key(s) {
+function key(s, keepAl) {  // keepAl يسيب «ال» كما هي لبحث الاقتراحات بس (نفس bot.py)
   s = norm(s).replace(/ذ/g, "ز").replace(/ث/g, "ت").replace(/ظ/g, "ض").replace(/%/g, " ")
     .replace(/(?<=[^\d\s.*])(?=\d)|(?<=\d)(?=[^\d\s.*])/g, " ").replace(/[^\p{L}\p{N}\s.*]/gu, " ");
-  return s.split(/\s+/).filter(Boolean).map(w => w.startsWith("ال") && w.length > 4 ? w.slice(2) : w).join(" ");
+  return s.split(/\s+/).filter(Boolean).map(w => !keepAl && w.startsWith("ال") && w.length > 4 ? w.slice(2) : w).join(" ");
 }
 function rank(q, e) {
   const t = norm(q), k = key(q);
@@ -167,13 +167,37 @@ function rank(q, e) {
     if (toks.some(w => w.startsWith(t))) return 70;
     return e.k.includes(t) ? 50 : 0;
   }
-  if (e.k === k) return 95;
-  if ((" " + e.k + " ").includes(" " + k)) return 82;
+  // تنبؤ أذكى (مصطفى 2026-12-23 «الصف» ما لقيتش مزرعة الصفا): الاسم بصيغتين
+  // بـ«ال» ومجردة، والمكتوب كما هو الأول ثم مجردًا لو الباقي حرفين+ («النخ»←نخاله).
+  // المباشر فوق المجرد-بس («الحس» ما تغرقش في حسن/حسين)، والأقرب طولًا الأول
+  // داخل الطبقة («الصف»: الصفا قبل الصفيح). اختيار من قائمة بس، لا مطابقة تلقائية.
+  const all = (e.ka || (e.name ? key(e.name, true) : e.k)).split(" ").concat(toks);
+  const qw = key(q, true).split(" ");
+  const prefix = words => {
+    let total = 0;
+    for (const w of words) {
+      let best = 0;
+      for (const x of all) if (x.startsWith(w)) best = Math.max(best, w.length / x.length);
+      if (!best) return 0;
+      total += best;
+    }
+    return total / words.length;
+  };
+  let best = 0;
+  if (e.k === k) best = 95;
   const ws = k.split(" ");
-  if (ws.every(w => toks.includes(w))) return 85;             // كل كلمة مكتوبة كلمة كاملة في الاسم
-  if (ws.every(w => toks.some(x => x.startsWith(w)))) return 75;
-  if (ws.every(w => e.k.includes(w))) return 60;
-  return 0;
+  if (ws.every(w => toks.includes(w))) best = Math.max(best, 85);  // كل كلمة مكتوبة كلمة كاملة في الاسم
+  const direct = prefix(qw);
+  // عبارة من أول كلمة: سقفها 82 وبقربها جواها («صف»: صفا قبل صفيح، لا تعادل أعمى)
+  if ((" " + e.k + " ").includes(" " + k)) best = Math.max(best, direct ? 79 + 3 * direct : 82);
+  if (direct) best = Math.max(best, 76 + 4 * direct);
+  else {
+    const variant = qw.map(w => w.startsWith("ال") && w.length >= 4 ? w.slice(2) : w);
+    const near = variant.join(" ") !== qw.join(" ") ? prefix(variant) : 0;
+    if (near) best = Math.max(best, 70 + 4 * near);
+  }
+  if (!best && ws.every(w => e.k.includes(w))) best = 60;
+  return best;
 }
 function search(q, list, limit = 8) {
   if (!norm(q)) return list.slice(0, limit);
@@ -520,7 +544,7 @@ async function start() {
   let raw;
   try { raw = await decrypt(); } catch (e) { return showErr("تعذر فتح البيانات. حدّث رابط النموذج من البوت."); }
   PREC = raw.prec || 4;
-  const mk = ([code, name, unit, svc]) => ({ code, name, unit, svc: !!svc, k: key(name), w: 0 });
+  const mk = ([code, name, unit, svc]) => ({ code, name, unit, svc: !!svc, k: key(name), ka: key(name, true), w: 0 });
   D = { items: raw.items.map(mk), customers: raw.customers.map(([code, name]) => mk([code, name])) };
   D.items.forEach((e, i) => { e.w = D.items.length - i; });  // جايين مترتبين بالأكثر بيعًا
   D.byCode = Object.fromEntries(D.items.map(e => [e.code, e]));
